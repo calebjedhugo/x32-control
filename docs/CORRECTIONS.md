@@ -1,5 +1,38 @@
 # Session Corrections Log
 
+## 2026-10-07 — x32-board: vocals buried when loud (fixed), instrument tone, ch move. All kept.
+
+- **Boot**: laptop was on the wrong Wi-Fi (128.0.x, no route to 192.168.0.222) — capture "None after 3
+  retries" on every query = check the network before suspecting the desk.
+- **Vocals buried only in loud passages** (same complaint as 08-26): vocal comps still 3:1, mgain 0,
+  3 ms attack. Applied: attack 3→10 ms on Tammy/Randy/John/Sara/Bart; thresholds +3 dB on Randy
+  (-17→-14), John (-23→-20), Sara (-22.5→-19.5), Bart (-18.5→-15.5); Voices bus comp -23→-20 (bus05/06
+  are linked — writing 05 moves 06; the 06 batch item is refused as an old_value mismatch, expected).
+  Engineer: "more balanced." Makeup gain still 0 everywhere — not needed this time.
+- **Vocal EQ was all cuts in 1-4 kHz, no presence anywhere.** RTA-driven: Randy low-mid cut 352→304 Hz,
+  3.9k -1 → 2.7k +1.5; Sara low-mid cut 390→326 Hz, 4.4k -3 → -1.5; John 480 Hz 0 → -2, 7.6k -1 → 0
+  (his 2 kHz ceiling cut is real — kept). Tammy fine (presence already her strongest band). Bart never
+  read (too quiet every scan) — still unscanned.
+- **Acoustic gtr "too sharp, no body"**: 125 Hz -3.8 → -0.5, 7.1k +2 → -1, comp attack 45 → 10 ms (two
+  rounds; engineer asked "half again more"). Kept 296 Hz room cut. Engineer then raised fader +3 dB.
+- **Bass "brighter"**: 805 Hz -1.5 → +3, 4.2k -4.5 → 0 (two rounds). Engineer set fader to unity.
+- **e-guitar "too bright, too quiet, want the rich part"**: 4.9k +3.2 → -1.5, band 3 2.4k -2 → 1.2k +2,
+  band 2 repurposed 463 Hz -4.5 → 2.5 kHz +1.5 (attack back, no free band). Engineer: "much better."
+- **Feedback "way up high" in quiet moments — NOT resolved.** Flute ch21 (open condenser, gate
+  never closed at -68 dB, highest fader) gated: I set -35 dB, engineer settled at **-41.5 dB**; quiet
+  scan reads -92 dB = mic out of the loop. 14.1 kHz peak seen earlier was cymbal bleed. Piano mics
+  quiet-scan: no ring (spread noise ~-55 dB). Remaining suspects: **Tammy** (preamp at max +60 dB,
+  exciter +14) and **main bus +2.2 dB @ 13.2 kHz**. Scanner limit: `rta_listen.py` drops bins below
+  -60 dB (`MIN_SIGNAL_THRESHOLD`) so quiet-room scans read all-zero — a ring-hunt mode (~-90 dB
+  floor, short scan) was offered, not built. Quiet windows are short; a 15 s scan missed two of them.
+- Engineer refused nothing; declined a blind piano notch (my call — explained, engineer agreed).
+- **Channel move**: 15/16 (JEN!, Eva) → 8/9, old 8-14 → 10-16, via new `scripts/move_channels.py`
+  (all 288 nodes verified). P16 11 and 14 tap channel direct outs by number — re-pointed (see
+  TECHNICAL.md). Backup `captures/chmove_backup_2026-10-07_193719.json`. Engineer's saved scene is
+  PRE-move — must be re-saved or a recall reverts the layout. Captures before 19:37 use old numbering.
+- Open: Bart EQ scan; piano-low cut 390 → 264 Hz (proposed, not applied); ch21 flute livestream send
+  goes to Pres, not Acoustic; Voices exciter FX8 timbre +2 → +5 held in reserve.
+
 ## 2026-06-28 — RTA "lock" was a wrong-bank parse bug. FIXED. (supersedes all 2026-06-24 RTA notes)
 
 **Root cause, proven by raw-blob inspection on the live desk:** `scripts/rta_listen.py` was reading

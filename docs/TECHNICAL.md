@@ -108,6 +108,11 @@ mtx05: Assisted Listening (inactive, ignore)
 mtx06: Computer
 ```
 
+### Moving channel strips (`scripts/move_channels.py`, added 2026-10-07)
+- Copies whole strips via the X32 node format (`/node` read, `/` write), backs up first, verifies every node, `--restore <backup>` reverts.
+- **P16 (personal monitor) outputs tap channel DIRECT OUTS by number** (`/outputs/p16/NN/src`, 26 = ch1 ... 57 = ch32) — they do NOT follow a moved strip. The script re-points them; anything else moving channels must too.
+- Stereo links (`/config/chlink`) are by pair position — only kept when both halves move together to an odd/even pair.
+
 ## DCA Groups
 
 ### Reading DCA Settings
