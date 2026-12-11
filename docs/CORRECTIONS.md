@@ -24,6 +24,12 @@
   meter peaks. The averaging includes the silent frames and drops below the -60 dB floor; longer windows make it worse.
   Singing (continuous) scanned fine at the same levels. A gated-averaging fix was proposed as a separate task. Workaround:
   scan during singing. RTA reads pre-mute (Steve scanned fine while muted).
+- **Quiet-room hum in the house = the computer feed** (Music ch15 + Voices ch16, same cable). Raw RTA, no floor:
+  spikes at 60/120/180 Hz (180 strongest) and ~540-600 Hz and ~900 Hz, the classic ground-loop buzz. The main LR showed the same
+  spikes twice; Mic L/R had only HF hiss. Engineer fixed it with gates on the channels ("quiet now"). Root cause (laptop
+  charger ground loop?) not tested: try battery power or a ground-lift DI / isolation transformer next time.
+  Tooling: `rta_listen.py` can't do this (no `--main`, -60 dB floor). A scratch raw-dB scan with `RTAListener` on src 70 (main)
+  worked; worth folding in as a `--main --raw` mode. `capture_meters()` drops main L/R (bus_peaks keys only).
 - **Tooling**: `control.py` live drastic-move check refused an HPF on/off toggle (0→1). Fixed: integer params
   (toggles/indexes) are exempt; they're range-checked statically.
 
