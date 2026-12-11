@@ -18,7 +18,20 @@ Generally quiet singers with low-output mics = high preamp gains needed.
 | Sara | Alto | 120-150Hz | CPG XD2 | High preamp needed — quiet mic |
 | Bart | Baritone | 80-100Hz | Shure SM58 | |
 | Kat | Alto | 120-150Hz | Shure SM58 | Also plays keys |
+| Ryan | Tenor (unconfirmed) | 100-120Hz | — | New vocalist, added 2026-08-26. Routes via Voices bus, DCA Vox. Voice type inferred from engineer HPF 110Hz — confirm. |
 | Jill | Alto | 120-150Hz | (substitute) | Occasional, rotates onto available channel |
+| Eva | Alto | 120-150Hz | — | Voice type confirmed by engineer 2026-11-04. Reads low (about -25 dB singing); bleed with band playing not yet measured. |
+
+### Kids Program (added 2026-12-11)
+A separate board setup: most channels muted, all mics very hot.
+
+| Label | Source | Notes |
+|-------|--------|-------|
+| Steve | Adult, very powerful voice | Headset |
+| Mary | Child, very small voice | Headset |
+| Mic L / Mic R | Shared kids' wireless handhelds on stands | Pick up the accompaniment track (bleed) |
+| Music | Computer L, mono | The main job of the program |
+| Voices | Computer R, mono guide vocals | Trim kept very low ON PURPOSE (background insurance only) |
 
 ### Other Inputs
 

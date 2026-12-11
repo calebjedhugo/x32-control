@@ -1,5 +1,111 @@
 # Session Corrections Log
 
+## 2026-12-11 — x32-board: KIDS PROGRAM (different layout). All moves kept. Engineer: "better than it ever has."
+
+- **Layout** (labels, not the worship map): Music ch15 + Voices ch16 = computer split into two MONO channels (L = music,
+  R = guide vocals, not linked); Steve ch8 (adult, powerful) + Mary ch9 (child, tiny) = headsets; Mic L/R ch2/5 = shared
+  kids' handheld wireless on stands. All mics run very hot. Ambient L/R = livestream only (engineer). FX/bus map differs.
+- **Voices ch16 trim -16 dB is INTENTIONAL** (guide track sits in the background; kids sing over it). I proposed
+  raising it, engineer refused, and that was right. Its 3.2 kHz cut is kept for the same reason (keeps it behind the kids).
+- **Split stereo pair inherited the music EQ on ch16.** Applied: both 340 Hz +2.8 → 377 Hz cut (Music -1.5, Voices -2.5;
+  RTA buildup 375 Hz, Voices +6.4 dB prominence); Voices HPF off → 98 Hz.
+- **Music pocket for the choir** (engineer's idea): band 1 low shelf 129 Hz -1.3 → bell 570 Hz -2; band 3 3.2k -2.3 → 3.3k
+  -3.5 (kids' Mic R RTA: 570 Hz body, 3.3 kHz clarity).
+- **Kids' mics ch2/5 (both)**: HPF 140 → 178; 10k shelf +2.8 → +1; comp attack 53 → 10 ms, release 23 → 100 ms; AudVerb
+  send -4.2 → -7. Kept 390 Hz -4.5 (sits on the track's 375 Hz bump = bleed cut) and 3.1k +3. No bleed baseline possible.
+- **Mary ch9**: comp thr -32.5 → -26; band 4 12.7k 0 → 2.1 kHz -2 (her 2.0-2.1k cluster = room ring zone). Engineer then
+  re-staged her (gain down ~5 dB on the input, fader -4.9 → unity) and set thr -31 on my compensation math.
+  **Lesson:** I compared a pre-restage speaking peak with a post-restage singing peak; the engineer caught it. Re-read
+  levels after any gain change, and the input gain isn't readable (digital trim stayed 0). Engineer declined a fader ride:
+  "effect is very different in real life than the numbers." Speech is ~9 dB above her singing on meters.
+- **Steve ch8**: 391 Hz -5 → 447 Hz -4 (RTA buildup 431-462); 1.9k +3.2 → +1.5; 12.3k shelf +3 → +1. HPF 149 kept (I
+  withdrew my "lower it" idea after the scan). Comp 3:1 at -24 kept.
+- **RTA can't read intermittent speech**: Steve x3 (30/60/45 s) and Mic L x2 came back all-zero despite -23 to -31 dB
+  meter peaks. The averaging includes the silent frames and drops below the -60 dB floor; longer windows make it worse.
+  Singing (continuous) scanned fine at the same levels. A gated-averaging fix was proposed as a separate task. Workaround:
+  scan during singing. RTA reads pre-mute (Steve scanned fine while muted).
+- **Tooling**: `control.py` live drastic-move check refused an HPF on/off toggle (0→1). Fixed: integer params
+  (toggles/indexes) are exempt; they're range-checked statically.
+
+## 2026-11-08 — x32-board: violin, vocal audit, keyboard, bass. All applied moves in place at end.
+
+- **Violin ch21 "less top heavy, rich low end", then "throaty" + "top popping"**: HPF 262 → 200 Hz (262 cut the G string;
+  it was the March flute-feedback fix from when flute shared ch21); 286 Hz +0.2 → +2.5; 957 Hz +2.2 → -1 (RTA hump
+  866-995 Hz sat under the boost = throaty); band 3 2.6k -1.5 → 2.3k -4.5 (RTA resonance 2.3 kHz, +10 dB prominence).
+  Engineer: "blending nicely." No feedback reported after the HPF drop.
+- **Vocal audit (RTA, band playing)**: applied Eva 1.78k +1 → 2.3k -2 (harsh 2.3k, +7 dB); Randy band 1 125 Hz 0 → 165 Hz -2
+  (chest); John cut 480 → 270 Hz (buildup 200-264). Tammy/Sara/Bart fine — **first good Bart scan** (mid-centred 655 Hz,
+  balanced). Kat too quiet to read; Jen not singing. Not confirmed by ear. Engineer then pulled Randy's fader 0.5 → -2.3.
+- **2.3 kHz showed on two open mics (Eva + violin)** — possible ceiling re-entry. If it shows on a third, treat it at the
+  Voices bus / main, not per channel.
+- **Keyboard "can't hear it"**: KB-L/R ~-30 dB vs piano -16/-19; RTA content 150-330 Hz (230 Hz peak), nothing above 1k,
+  under a -6 dB cut at 249 Hz. Applied 249 Hz -6 → -3.5 (linked: writing ch29 moved ch30). Engineer declined my +3 dB
+  fader, nudged it himself -0.6 → +0.1.
+- **Bass "low-mid hot spot" = the STAGE AMP**, not the channel. Bass DI reached the desk at -32 to -40 dB all morning
+  (October: -11 with identical desk settings). Engineer raised gain (→ -13 dB peaks), turned the amp down, bass up in the
+  house (fader 1.4 → 2.6). Channel RTA after the fix: 61 Hz fundamental, low mids ~25 dB down, no hot spot.
+  Lesson: a quiet DI + a low-mid complaint → suspect stage volume before EQ.
+- **Tooling — headamp read was WRONG**: `/ch/31/config/source` = 21 → I read `/headamp/020` (0 dB) and reported it; it didn't
+  move when the engineer changed gain. Inputs likely come via stagebox/AES50 routing, so source N ≠ headamp N-1. Don't
+  report headamp gain until the mapping is worked out (TECHNICAL.md TODO). `query.py <address>` still can't read EQ
+  addresses — use `reliable_query` directly.
+- Boot capture landed pre-service (main muted, meter window suspect) — expected; the 07:44 recapture was clean.
+
+## 2026-11-04 — x32-board: flute ch10 and Eva ch8. All applied moves still in place at end of night.
+
+- **Flute ch10 (new on A05)**: EQ moved to less air / more shimmer: band 1 286 Hz +0.2 → 6 kHz +2; high shelf 7.35k -1.7 → 10k -4.
+  Engineer set gate -68 → -41 and comp thr -33 → -21 himself, fader ended +2.8. Engineer's "air" = breath; RTA can't
+  separate breath from tone. Not confirmed by ear in the log. 2 kHz quiet scan still NOT done (cut still at 2.05k -2.5).
+- **Eva ch8 (alto, added to CHANNELS.md)**: 448 Hz +3.5 → 306 Hz -2; 1.8k +2.2 → +1; 4.1k -3.5 → -1.5; 9k shelf +6 → +3;
+  comp attack 3 → 10 ms, release 11 → ~68 ms; gate -64 → -40. Engineer: "more sensible." Not heard singing after.
+  Engineer's fader -2.4 → -1.3. Trim held (0 dB): she reads ~-25 dB singing, 8 dB under the vocal floor.
+- **OPEN, Eva routing**: still `st=1` AND Voices on with send level -inf at end of night, on Aux DCA, not Vox. Unlike other
+  backing vocals. Could be a double path to mains, or direct-only and missing the stream. Verify at the desk. Band-playing bleed unmeasured.
+- **Lesson — silent scans**: I called -51 dB silent vs -25 dB singing a "healthy 26 dB gap"; nobody was playing, so it said
+  nothing about bleed (engineer caught it). Ask whether the band is playing before reading a silent scan. Open-mic bleed was ~-27 dB on ch10.
+- **Lesson — scans during use**: engineer moved selection mid-scan thinking I was done (that scan discarded), and the flute stopped
+  mid-scan twice (killed). Say when a scan starts AND ends.
+- Tooling: `query.py` can't read `/ch/NN/eq/N/type` or print dynamics via `--dynamics`; raw OSC worked. `diff_sessions.py` doesn't
+  report comp attack/release or gate threshold changes. Moving an EQ freq >0.34 raw must be split across two batches.
+
+## 2026-10-11 — x32-board: bass hiss (engineer fixed at the desk).
+
+- **Bass ch31 hiss "this morning"** — source noise (ground lift did nothing). Board unchanged since 10-07
+  except gate threshold raised (-55 → -48 dB, engineer). Engineer fixed it by EQ: 4.2 kHz 0 → **-5.3 dB**
+  (re-instating roughly the cut that the 10-07 "brighter" request flattened — that cut was masking hiss).
+  **CORRECTION (end-of-session diff): the band also MOVED 4.2 kHz → 2.1 kHz — the cut is -5.2 dB @ 2.1 kHz.**
+  I misconverted the readback (raw 0.675 = 2.1 kHz) and told the engineer "4.2 kHz". Always convert freq
+  raw with `20*1000**raw` before reporting. Also 249 Hz -6.0 → -3.8 dB. Lesson: when a "brighter" request removes a top cut on a
+  fuzzed DI source (Ultimo raises the noise floor), warn that it may expose hiss.
+- **Capture `preamp.gain` is actually `/ch/NN/preamp/trim`** (digital trim, raw 0-1 = -18..+18 dB), NOT the
+  headamp gain. I converted it as -12..+60 and told the engineer Tammy's gain was maxed at +60 (also the
+  10-07 "preamp at max +60" note — same misread). Engineer: her gain is 36; her TRIM is +18 (maxed).
+  Headamp gain is not captured at all. Convert trim as `raw*36-18`.
+- **Main LR RTA works**: one-off script pointing `subscribe_rta(71)` (selidx/rtasource 70) returned a
+  full-mix spectrum (bass lows + cymbal highs). Validator reports valid:false (no /meters/0 slot for main)
+  — expected, ignore. Above 1k the mix was smooth (1-4.6k within ~3 dB, no 2 kHz bump, steep fall above
+  11k: -30 to -40 dB re peak). rta_listen.py only accepts ch 1-32 — a `--main` mode is a worthwhile add.
+- **Claude applied ZERO changes this session.** RTA audit + feedback-risk list delivered; engineer ran out of
+  time to act. Still-open proposals (re-derive from fresh RTA, don't reuse): main 13.2 kHz +2.2 → +1;
+  piano high 258 → ~375 Hz cut; John 480 → ~330 Hz cut; Randy 7.3k +1 → 0; Tammy gate as ~15 dB
+  expander; mute idle open mics (ch4/7/10/11-14 were unmuted with faders up and no signal mid-service).
+  Room 2 kHz spike seen on quiet open mics (flute/Bart/hats/ride, +7-13 dB) but NOT in the main mix.
+- **Engineer's live tweaks (07:40 → 11:54 diff)**: Voices bus +0.7 → +2.1 (again: engineer raises vocals);
+  Main -0.9; bass fader +3.3 → -0.5; piano low/high +2.0/+1.4 (lid closed — consistent with his note);
+  acoustic +1.2; e-guitar fader +1.6, 1.2k +2 → +3, comp thr -22.5 → -18; flute ch21 fader -1, band 3
+  2.0k -2.5 → **2.6k -1.5** (moved AWAY from 2 kHz — opposite of my unapplied "deepen 2k" idea). **Engineer: low confidence in
+  that call — REVISIT next session**: RTA ch21 while flute plays AND in a quiet moment; if the 2 kHz spike
+  shows in the quiet read too, it's room re-entry (ring risk) → cut belongs back at 2k;
+  Tammy comp thr -13.5 → -8 (less compression); JEN! ch4 thr -29 → -25; Brian 10k -5.5 → -7.5, comp
+  thr -25 → -28, fader -0.7; Announcement/Aux faders down. All channels muted at capture (post-service).
+- **Scene RE-SAVED by engineer 2026-10-11** — the 10-07 channel move is now in the saved scene (closes that item).
+- Boot: sandbox blocks OSC (UDP to 192.168.0.222) — "Operation not permitted" = run unsandboxed.
+- Levels (20 s window, verdict ok): piano high/low ~7/5 dB over instrument range, bass ~5 dB over.
+  **I called the piano "loudest on the board" — wrong.** Engineer: drums are loudest in the room; piano
+  lid was CLOSED so the mics need more help. Channel meters = how hard the PA works per source, NOT
+  acoustic loudness. Hot piano meter + lid closed is expected — don't flag it or cut it on meters alone.
+  (Also tempers the 08-26 "piano was the real muddle" read — ask lid state first.) Bart/John ~5 dB under vocal floor. Duplicate labels: "JEN!" ch4+ch8, "Flute-Jen" ch10+ch21.
+
 ## 2026-10-07 — x32-board: vocals buried when loud (fixed), instrument tone, ch move. All kept.
 
 - **Boot**: laptop was on the wrong Wi-Fi (128.0.x, no route to 192.168.0.222) — capture "None after 3
@@ -32,6 +138,180 @@
   PRE-move — must be re-saved or a recall reverts the layout. Captures before 19:37 use old numbering.
 - Open: Bart EQ scan; piano-low cut 390 → 264 Hz (proposed, not applied); ch21 flute livestream send
   goes to Pres, not Acoustic; Voices exciter FX8 timbre +2 → +5 held in reserve.
+
+## 2026-09-30 — x32-board: bass / e-guitar / acoustic RTA-driven EQ. All kept.
+
+- **Bass (ch31)**: RTA = energy 60-95 Hz only, nothing above ~500 Hz; EQ was all four bands cut. Lifted
+  805 Hz -4.0 → -1.5 dB (growl/definition); kept 95 Hz and 249 Hz cuts (room). Kept.
+- **e-guitar (ch32)**: RTA bottom-heavy (peaks 93/123 Hz, on top of bass fundamentals 81/93) + buildup
+  ~462 Hz. HPF 97 → 120 Hz; band-2 cut moved 611 → ~465 Hz, depth unchanged. Kept.
+- **Acust Guitar (ch20)**: RTA buildup 304 Hz. Band 2 390 Hz -2 → 300 Hz -4 dB; trim 0 → -2 dB. Engineer
+  then raised fader -6.3 → -3.2 dB. Kept.
+- Label note: engineer said "front guitar" for Acust Guitar (ch20) — no channel carries that label; ask.
+- Tooling: `query.py <address>` returns "Address not found" for `/ch/NN/preamp/hpf` and `/preamp/trim`
+  (writes work; read back via `--dynamics` or a fresh capture).
+
+## 2026-08-26 — Livestream "tinny" was a DUPLICATE SIGNAL PATH: Main LR was feeding the Cam matrices. FIXED.
+
+**Symptom:** engineer reported the livestream sounded tinny, and later "like there's a duplicate signal."
+Both were the same root cause.
+
+**Root cause:** `/main/st/mix/03` and `/main/st/mix/04` (Main LR → Cam L / Cam R) were **ON at +5.0 dB**,
+on top of a complete, separately-built bus mix (Tammy -2.2, drums -6.0, Voices -8.0, Acoustic -6.2,
+Electronic -8.8, Ambiant -8.8, CamVerb -25.0). Main LR was 7-14 dB hotter than any bus, so:
+- Nearly every source reached the stream **twice** — once via its group, once via Main LR. Only Ambiant
+  and CamVerb were single-path (correctly kept off main).
+- The two copies were **not identical**: the Main LR copy carries the house room-compensation EQ
+  (-5.5 dB @ 121 Hz, -9.0 dB @ 317 Hz) **and** the main bus compressor (on, 1.5:1). So the copies
+  differed in both EQ and dynamics, and diverged *with program level* — the moving, phasey quality.
+- Net stream curve was roughly **-10.5 dB @ 300 Hz vs +1 to +2 dB above 2 kHz** — a ~12 dB tilt. Tinny.
+The room needs those main-bus cuts; **the livestream has no room**, so it inherited all the correction
+and none of the problem it corrects.
+
+**Fix:** engineer pulled Main LR → mtx03/04 to **-inf**. Confirmed in the final capture. Bus mix now
+stands alone, which is what the per-bus target table in VENUE.md was always written for.
+
+**Provenance (asked and answered forensically):** **not an agent.**
+- Across all 12 changelogs in project history, automation wrote `/main` exactly **once** ever (an EQ
+  band gain, 2026-04-12). **Zero** matrix-send writes, in any session.
+- From 2026-02-18 through 2026-08-02 — 81 captures — the send read **4.7 dB with `on=False`**. Parked
+  but never passing.
+- Tonight's **18:34** capture (14 min before the auto-awesome run began at 18:48) already read
+  **5.0 dB, `on=True`**. It changed sometime in the 3-week gap after 2026-08-02.
+- `on` flipped AND level moved 4.7→5.0 together; the surrounding 3-week diff shows only 37 changes
+  (faders, 5 mutes, 2 renames, FX7) — ordinary board use, **not** a scene reload. Engineer's read:
+  someone bumped it by accident.
+
+**Follow-up:** the Cam matrices still carry **+3.0 dB @ 170 Hz** "inverse compensation" that existed to
+undo the main-bus LF cut. With Main LR out of the path it is compensating for nothing — re-evaluate.
+
+### AGENT OPERATING LESSON — do not read `level` on subgroup-tapped buses
+Mid-audit I scanned channel→bus sends filtering on `level > 0.01` and concluded "**nothing** is feeding
+Voices / Acoustic / Electronic / Tammy voice / Ambiant." **That was a false alarm.** Those buses use
+on/off subgroup routing at unity (CHANNELS.md already says Acoustic/Electronic have "no adjustable send
+levels"), and the sends are **pre-fader** — so `level` reads 0.0 / -inf while signal passes normally.
+Engineer caught it immediately. **Rule: for group/subgroup buses, route off the `on` flag, never the
+send level.** A "nothing is routed" verdict on a bus that shows real meter peaks is the tell.
+
+Corollary the engineer supplied: because channel→group sends are **pre-fader**, tonight's FOH fader
+moves (piano -4.5 dB, vocals down) **never reached the livestream**. FOH and stream balance are
+decoupled at the fader.
+
+### Vocal compressors: makeup gain was 0.0 on every vocal channel
+Engineer's complaint: "when everyone plays loud, the voices get buried; they sound fine when quiet."
+Diagnosis: all six vocal comps ran 3:1 with **`mgain = 0.0`** — Bart -11.4 dB, John -9.5 dB, Sara
+-8.9 dB of gain reduction, none of it restored. The compressor removed the most level exactly when
+singers pushed hardest, so it **widened** the gap instead of closing it. 30-min collector data confirmed
+vocal *peaks* were healthy (-8 to -14 dB, in VENUE range) — the missing part was everything between
+the peaks, which peak metering cannot show. Attack was 3 ms on all six, clamping consonants.
+
+Engineer raised thresholds on 5 of 6 (Tammy -19→-13.5, John -28.5→-23, Sara -27→-22.5, Randy, Ryan)
+— right direction, since with mgain=0 raising the threshold does recover loud-passage level. **Bart was
+left at -29 dB** (worst case) and had his fader cut, so he went backwards. Makeup gain and attack were
+not changed. **A +3 dB makeup change set for John/Sara/Bart plus Bart threshold →-20 was authored and
+staged (`/tmp/agent_output_vocal-makeup.json`) but NEVER APPLIED** — session ended first. Re-derive
+from a fresh capture next time; do not reuse the stale file.
+
+Also note: tonight's metering worker lowered Tammy's and Randy's comp thresholds by 3 dB while mgain
+was 0 — that *added* gain reduction with no restoration, i.e. slightly the wrong direction. **Metering
+workers should check `mgain` before lowering a comp threshold.**
+
+### What Claude changed vs what the engineer kept/adjusted
+- **38 automated changes** (7 metering, 31 EQ). No faders, no `/main` writes.
+- **Engineer kept**: the drum/kick comp attack changes, John's gate threshold, bass trim, and the
+  channel-level low-mid cuts (piano low/high 200 Hz -3 dB, Voices bus 200 Hz, acoustic gtr 400 Hz,
+  violin 460 Hz) — these targeted the "muddled" complaint at the source, which is the right place.
+- **Engineer overrode master EQ**: after a congregation member said "muddled," engineer lifted Main LR
+  497 Hz (-2.5→-0.2), 3.2 kHz (-3.8→-1.5) and 13.2 kHz (+1.3→+2.2). On review the 497 Hz lift was
+  working *against* the mud complaint and was **restored to -2.5**. The 3.2 kHz lift was kept, leaving
+  the documented ceiling-reflection cut 4 dB shy of VENUE.md's -5.5 dB design value — flagged, engineer's call.
+- **Piano was the real "muddle"**: highest low+low-mid RTA energy on the board (ch18 #1, ch17 #4) and the
+  loudest source all night (-5.2 / -5.6 dB collector peaks, above every vocal). Engineer cut it ~4.5 dB.
+  Pattern to remember: **check source balance before reaching for master EQ.**
+- **Balance drift to watch**: engineer took the Voices bus down 2.3 dB while bringing the drums bus up
+  3.3 dB — a 5.6 dB swing against vocals in exactly the loud passages that were the complaint (FOH only,
+  per the pre-fader note above).
+
+### Data quality — best session on record
+0 query failures on the 60s capture; meter-window gate `ok` (median only 2.6 dB below VENUE floors);
+**RTA 17/17 channels valid, 0 silent**. Kick registered normally (-14.6 dB) after never registering in
+the 2026-06-10 session. Per-channel RTA spectra verified distinct (bass low-only, hi-hats the only
+source with brilliance) — no pinning.
+
+### Open items
+- **Ambiant +11.8 dB and CamVerb +11.2 dB over VENUE livestream targets.** Same two flagged in
+  2026-06-10 across two passes — looks real, not program material. Upstream stage never ran tonight.
+- **Acoustic bus L/R 15.5 dB apart** (-7.1 vs -22.6 collector peaks); Voices pair 7.4 dB apart. Some is
+  panning, but the acoustic gap is worth a look.
+- **`Bass → Voices bus` and `Brian → drums bus`** both show routing-on with level at -inf. Ambiguous
+  from capture alone (see the subgroup lesson above) — verify at the desk.
+- **FX7 amp sim drifted again** (par07 0.725→0.625, par08 0.4→0.55) — the 2026-06-14 restore was
+  live-only and was never saved to the scene, as that entry predicted.
+- **Ryan** (new vocalist, ch4) added to CHANNELS.md as **Tenor / 100-120 Hz HPF, unconfirmed** — voice
+  type inferred from the engineer's own 110 Hz HPF setting. Confirm and correct.
+- Auto-awesome pass 1 stopped after the EQ stage: **iterate loop and upstream stage never ran.**
+
+## 2026-08-02 — Per-channel RTA source-switching CONFIRMED live. Open item from 2026-06-28 closed.
+
+Scanned e-guitar (ch32) and bass (ch31) with both playing. Absolute band peaks are clearly distinct:
+
+| band | e-guitar | bass |
+|------|----------|------|
+| sub | 0.00000 | 0.00118 |
+| bass | 0.00295 | 0.00713 |
+| low | 0.00881 | 0.00397 |
+| low_mid | **0.01293** | 0.00194 |
+| mid | **0.01191** | 0.00000 |
+| upper_mid | 0.00511 | 0.00000 |
+
+Bass peaks at 81/114/162 Hz with nothing above low_mid; guitar peaks at 247/495/753 Hz with real
+upper_mid. Both `valid:true`. **The analyzer follows the channel it is pointed at** — the
+`/-stat/selidx` + `/-stat/rtasource` pair the rewritten script sets does steer `/meters/15`.
+Per-channel EQ is unblocked. The ONE-TIME confirm block has been deleted from the x32-board skill.
+
+## 2026-08-02 — Gain staging read a lull as a board-wide gain problem. Gate added.
+
+**Symptom:** The boot capture reported 11 gain issues — Randy/Jen/Bart/Kat "16–23dB below
+average," no kick/snare/toms active at all — while the engineer confirmed the whole band was
+playing the entire time. Presented that as fact, including a bogus "the rest of the kit isn't
+miked" conclusion. Engineer caught it.
+
+**The meter parser is fine.** Raw `/meters/0` inspected live during the complaint: 70 LE float32,
+one value per channel at index N−1 (the 2026-06-14 stride fix holds), every playing channel showing
+healthy 0.05–0.33. Confirmed the request loop is healthy too — 50 blobs per 5s window, 0 dropped,
+three consecutive runs consistent. **Nothing is wrong with the code that reads meters.**
+
+**Root cause is a sampling + reference problem, two parts:**
+1. `--duration` only meters for that many seconds at the *end* of a multi-minute capture. The
+   default was **5 seconds**. A 5s peak-hold window that lands between songs, on a soft passage, or
+   on a count-in sees near-silence, and there is no second look.
+2. `analyze_gain_staging()` compares each channel to **the average of the other channels in the
+   same window** — purely self-referential. In a lull every peak is tiny, the average is tiny with
+   them, and the ratios still look "normal," so whatever was loudest (sustained sources — Tammy,
+   bass) gets flagged "14dB hot" and everything else "needs more preamp gain." **The analysis can
+   never detect that its own input was garbage.** Transient sources suffer worst: drums read
+   0.0002–0.001 in the bad window vs 0.13 for kick minutes later, which is what erased the kit.
+
+Proof, same band, ~5 min apart: 08:39 capture read a median **31dB below** the VENUE.md target
+floors; the 08:44 capture read **0.7dB above**. Same room, same players, same code.
+
+**Fixed in `scripts/session_capture.py`:**
+- New `check_meter_window()` — the missing *absolute* reference. Classifies each active channel,
+  compares its peak to its group's target floor parsed from the VENUE.md Metering Targets table,
+  and takes the median deficit. Over `METER_WINDOW_SUSPECT_DB` (12dB) → verdict `suspect`.
+  Separation between the two captures above was 31dB vs −0.7dB, so the threshold is not marginal.
+- Verdict lands in `analysis.meter_window`, stamps `analysis.gain_staging.untrustworthy`, and
+  prints a loud stderr banner. Degrades to `unknown` (never a false "ok") if VENUE.md targets are
+  missing or no targeted channel had signal.
+- **Default `--duration` 5 → 20s.**
+
+Closes the open TODO from 2026-06-10 ("consider a signal-level gate in session_capture.py that
+warns when peaks are ~30dB below targets").
+
+**Operating lesson:** a quiet capture is ambiguous — it means "quiet window" OR "quiet board," and
+gain-staging output alone cannot tell them apart. Never report channels as inactive or gain-starved
+off one window without checking the window against absolute targets first. This is the metering
+twin of the standing RTA rule ("a quiet board is not a broken RTA").
 
 ## 2026-06-28 — RTA "lock" was a wrong-bank parse bug. FIXED. (supersedes all 2026-06-24 RTA notes)
 
@@ -172,7 +452,7 @@ First full auto-awesome session (orchestrator/worker architecture). 147 automate
 ### Data quality notes
 - ch09 John (speaking headset) and ch21 Violin RTA invalid in every splice (peak meter 0 while RTA shows signal) — they got no EQ analysis all session. Investigate the mismatch.
 - Kick ch26 never registered active in any capture window; excluded from drum worker lists all session. Verify mic/gate next time.
-- Two captures landed in practice lulls (near-silent). Orchestrator caught and re-captured both. Consider a signal-level gate in session_capture.py that warns when peaks are ~30dB below targets.
+- Two captures landed in practice lulls (near-silent). Orchestrator caught and re-captured both. Consider a signal-level gate in session_capture.py that warns when peaks are ~30dB below targets. **DONE 2026-08-02 — see the top entry; this exact failure bit us again first.**
 
 ## 2026-03-25
 - No automation applied — session cut short before editor ran.
