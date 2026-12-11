@@ -17,31 +17,6 @@ once; then you stay in an interactive loop handling ad-hoc requests with full co
 guardrails — until the user is done. This is a single persistent agent (no worker dispatch); the
 context is *supposed* to be resident — that's the whole point.
 
-## ⚠️ ONE-TIME: confirm per-channel RTA source-switching (added 2026-06-28 — remove once confirmed)
-
-The RTA parser was rewritten 2026-06-28 to read the **correct** bank/format (`/meters/15`, 100 ×
-int16 dB) — the old code read `/meters/4` level-meters as float32, which is what produced the bogus
-"corrupt lock" template. The spectrum is now real. **One thing still needs a live confirm:** that the
-analyzer actually follows the channel you pick. The script now sets BOTH `/-stat/selidx` and
-`/-stat/rtasource`, but which one truly steers `/meters/15` wasn't confirmable off a live board.
-
-Next time you have musicians playing, before deep requests:
-
-1. With a **bass** (low) and a **bright** source (vocal/cymbal/piano-high) both playing, scan each:
-   `venv/bin/python scripts/rta_listen.py --channel <N> --update-session`. Bass should read
-   low-frequency-dominant; the bright one should have real `presence`/`brilliance`. **Different
-   shapes = source-switching works.** Identical shapes = the tap isn't following the channel (it's
-   stuck on the main mix) — say so and don't trust per-channel EQ until it's sorted.
-2. Scan a channel you KNOW is silent. The script should return `valid:false` with
-   "channel meter silent but RTA shows signal …" — that guard means it correctly noticed the tap
-   isn't on that (silent) channel.
-
-Tell the engineer the result in plain English ("per-channel RTA is switching correctly"), then delete
-this block. If switching is broken, the fix is the source-select address — leave a note in
-`docs/CORRECTIONS.md`.
-
----
-
 ## Setup
 
 ```bash
@@ -101,8 +76,8 @@ When unsure which mode, **err to PROPOSE.**
 
 1. **RTA gates EQ. ALWAYS.** Never propose or apply an EQ move without trustworthy per-channel RTA
    for that channel. Auditing EQ off a static capture is what produces confidently-wrong changes.
-   If RTA is blocked (see pre-flight), do the non-EQ parts and tell the engineer EQ is blocked —
-   don't guess.
+   If RTA is blocked (see the RTA section — e.g. the engineer doesn't want board selection touched),
+   do the non-EQ parts and tell the engineer EQ is blocked — don't guess.
 2. **Every change goes through the logged batch path** (below) — never raw single-flag `control.py`.
    "Update immediately" means *fast*, not *untracked*. The batch path gives you old→new logging,
    live-board verification, a drastic-move backstop, and one-command revert.
@@ -117,10 +92,19 @@ When unsure which mode, **err to PROPOSE.**
 
 ## RTA — how to gather and how to TRUST it
 
-Gather per-channel, on demand, when a tweak touches EQ:
+**⚠️ Before the FIRST scan of a session, warn the engineer:** running RTA moves the desk's
+RTA-source picker AND the selected channel (`/-stat/selidx`) — it WILL yank their selected-channel
+view mid-task (display-only, but disruptive; it derailed the engineer on 2026-08-26). Get a quick
+go-ahead before the first scan; after that, scan freely for the session. **If the engineer says not
+to select anything on the board, RTA is off and EQ is blocked** — every other change type
+(fader/trim/HPF/gate/comp/sends) is a direct address write that selects nothing.
+
+Gather per-channel, on demand, when a tweak touches EQ — always with the full flag set (same flags
+the auto-awesome gather worker uses successfully):
 ```bash
-venv/bin/python scripts/rta_listen.py --channel <N> --update-session
+venv/bin/python scripts/rta_listen.py --channel <N> --until-confident --cooldown 2 --retry-on-lock --update-session
 ```
+Never the bare form — back-to-back zero-gap scans produce transient empty/garbage reads.
 
 **There is no "RTA lock." That whole saga was a parse bug (root-caused 2026-06-28).** The old
 `rta_listen.py` read the wrong meter bank in the wrong format — `/meters/4` (a channel/bus
@@ -128,16 +112,27 @@ venv/bin/python scripts/rta_listen.py --channel <N> --update-session
 meter slots at ~1350 Hz + a duplicated 10.2/11.1 kHz pair) that every past session mistook for a
 "corrupt lock," then blamed on a "second X32 client" and tried to fix with cooldowns. None of that
 was real. The script now reads the **actual 100-band RTA on `/meters/15`** (100 × int16, value÷256 =
-dB → linear), which gives a true spectrum. Cooldown / `--retry-on-lock` / "second client" guidance is
-**dead — ignore it.**
+dB → linear), which gives a true spectrum. But transient bad reads under scan load are still real —
+keep the `--cooldown 2 --retry-on-lock` spacing; the lock *myth* is dead, the spacing is not.
 
-**Trust the script's `valid` field, and read the `validation_notes`.** `valid:true` with a
-source-appropriate shape = good data, proceed. The one real failure it now flags honestly:
+**`valid:true` is NOT sufficient — check the bands too.** The validator only catches "wrong signal"
+shapes; an **empty spectrum** (all `bands[*]` avg/peak = 0) sails through as `valid:true` with null
+notes (bit us 2026-08-26: two all-zero reads during confirmed playing, both "valid" → wrongly
+concluded the board was quiet). Rules:
+- **All-zero bands = no data, not a quiet room.** Rescan that ONE channel once (keep the flags).
+  If still zero, tell the engineer that channel's RTA read failed — never conclude anything about
+  the room from it.
+- Read `validation_notes` on every scan. The one honest failure it flags:
 > `valid:false` — "channel meter silent but RTA shows signal — RTA source-select is not tracking this
 > channel." This means the analyzer is tapping something other than the channel you asked for (or the
 > channel just isn't playing). Either way: **do not** base EQ on it. Get the channel playing and
-> rescan; if a clearly-playing channel still trips this, source-switching is broken (see the one-time
-> confirm block above) and EQ is blocked until it's fixed.
+> rescan; if a clearly-playing channel still trips this, source-switching is broken and EQ is
+> blocked until it's fixed.
+
+**One desk, one agent.** If another session (e.g. an auto-awesome run) is driving this board at the
+same time, its scans and yours contend for the same meter feed and selection state — bad reads and
+selection-jumping get blamed on the wrong party. If you learn another session is active, tell the
+engineer and don't scan until it's done.
 
 **Sanity-check per-channel switching when it matters** (a bright vs a low source, both playing):
 their spectra should differ — the bright one has real `presence`/`brilliance` the bass lacks. If two
@@ -146,11 +141,8 @@ the channel — stop and say so. (Compare absolute `bands[*].peak`, never normal
 labels — a silent channel's noise-floor peaks coincidentally match anything.)
 
 **A quiet board is not a broken RTA.** Don't diagnose anything off a silent channel; it just isn't
-playing. Scan sparingly — one channel at a time, only when a tweak needs it.
-
-> Note: running RTA moves the desk's RTA-source picker AND the selected channel (`/-stat/selidx`).
-> Display-only, but it will jump the engineer's selected-channel view — mention it if they care, and
-> offer to set it back.
+playing. Scan sparingly — one channel at a time, only when a tweak needs it. (The engineer's word
+that the band is playing outranks any capture or meter reading that says otherwise.)
 
 ---
 
