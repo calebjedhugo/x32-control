@@ -377,7 +377,10 @@ async def run_batch(args):
                         refused.append({**cmd, "live_value": live, "refusal": "old_value mismatch"})
                         continue
                 # Authoritative drastic-move check against the LIVE value
+                # Integer params (on/off toggles, indexes) are range-checked statically;
+                # a 0->1 toggle is not a "drastic move".
                 if not _should_skip_readback(address) \
+                        and not isinstance(value, int) \
                         and abs(float(value) - float(live)) > _MAX_RAW_DELTA:
                     print(f"REFUSED {address}: move from live {live} to {value} is drastic "
                           f"(delta {abs(float(value) - float(live)):.2f} > {_MAX_RAW_DELTA})", file=sys.stderr)
