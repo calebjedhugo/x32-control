@@ -19,7 +19,9 @@ import argparse
 import asyncio
 import json
 import math
+import re
 import socket
+import statistics
 import struct
 import sys
 import time
@@ -591,6 +593,121 @@ async def capture_meters(mixer_ip: str, mixer_port: int, duration: float) -> tup
     return channel_peaks, bus_peaks
 
 
+# =============================================================================
+# Meter-window sanity gate
+# =============================================================================
+#
+# analyze_gain_staging() compares each channel to the AVERAGE OF THE OTHER
+# CHANNELS IN THE SAME WINDOW. That is self-referential: if the meter window
+# lands in a lull (between songs, a soft passage, a count-in), every peak is
+# tiny, the average is tiny with them, and the ratios still look "normal" — so
+# whatever happened to be loudest gets flagged "running 14dB hot" and the rest
+# "needs more preamp gain." The advice is confidently wrong and there was no
+# signal that the window itself was garbage.
+#
+# This gate is the missing absolute reference: compare the window against the
+# VENUE.md metering targets. If most active channels sit far below their
+# group's target floor, the window is not trustworthy — say so loudly instead
+# of letting gain-staging advice out the door.
+#
+# (Open TODO from the 2026-06-10 session: "consider a signal-level gate in
+# session_capture.py that warns when peaks are ~30dB below targets.")
+
+# Fine-grained classify_channel() types -> VENUE.md "## Metering Targets" groups.
+# Types not listed here (speaking, ambient, computer, auxiliary, unknown) have
+# no published target and are excluded from the verdict.
+_METER_GROUPS = {
+    "vocal": "vocals",
+    "kick": "drums", "snare": "drums", "floor_tom": "drums",
+    "rack_tom": "drums", "overhead": "drums",
+    "piano": "instruments", "flute": "instruments", "violin": "instruments",
+    "bass": "instruments", "keys": "instruments",
+    "electric_guitar": "instruments", "acoustic_guitar": "instruments",
+}
+
+# Median deficit (dB below group target floor) above which the window is suspect.
+# Observed separation on 2026-08-02: a lull window read +31.0 dB deficit, a good
+# window on the same band minutes later read -0.7 dB.
+METER_WINDOW_SUSPECT_DB = 12.0
+
+
+def load_gain_target_floors() -> Dict[str, float]:
+    """Low bound of each group's target peak range, from docs/VENUE.md.
+
+    Returns {"vocals": 0.145, "drums": 0.061, "instruments": 0.044} or {} if
+    the Metering Targets section is missing/unparseable (gate then no-ops).
+    """
+    venue_md = Path(__file__).parent.parent / "docs" / "VENUE.md"
+    floors = {}
+    try:
+        text = venue_md.read_text()
+    except OSError:
+        return floors
+    section = re.search(r"## Metering Targets(.*?)(?=\n## |\Z)", text, re.DOTALL)
+    if not section:
+        return floors
+    for group_match in re.finditer(r"### (\w+)\n(.*?)(?=\n### |\Z)", section.group(1), re.DOTALL):
+        group, body = group_match.group(1).lower(), group_match.group(2)
+        row = re.search(r"\|\s*Target range\s*\|\s*([\d.]+)\s*[–-]", body)
+        if row:
+            floors[group] = float(row.group(1))
+    return floors
+
+
+def check_meter_window(channel_peaks: Dict, channel_names: Dict) -> Dict:
+    """Judge whether the meter window caught real program material.
+
+    Returns {"verdict": "ok"|"suspect"|"unknown", "median_deficit_db": float,
+             "below_floor": [...], "detail": str}.
+    """
+    from analyze import classify_channel
+
+    floors = load_gain_target_floors()
+    if not floors:
+        return {"verdict": "unknown", "detail":
+                "No Metering Targets section in docs/VENUE.md — cannot judge the window."}
+
+    deficits, below_floor = [], []
+    for ch_key, peak in channel_peaks.items():
+        if peak <= INACTIVE_THRESHOLD_RAW:
+            continue
+        group = _METER_GROUPS.get(classify_channel(channel_names.get(ch_key, "")))
+        floor = floors.get(group)
+        if not floor:
+            continue
+        deficit_db = 20 * math.log10(floor / peak)
+        deficits.append(deficit_db)
+        if deficit_db > 0:
+            below_floor.append({
+                "channel": int(ch_key.replace("ch", "")),
+                "name": channel_names.get(ch_key, ch_key),
+                "group": group,
+                "peak_raw": round(peak, 6),
+                "db_below_floor": round(deficit_db, 1),
+            })
+
+    if not deficits:
+        return {"verdict": "unknown", "detail":
+                "No channels with a published target had signal — cannot judge the window."}
+
+    median_deficit = statistics.median(deficits)
+    suspect = median_deficit > METER_WINDOW_SUSPECT_DB
+    return {
+        "verdict": "suspect" if suspect else "ok",
+        "median_deficit_db": round(median_deficit, 1),
+        "channels_judged": len(deficits),
+        "below_floor": sorted(below_floor, key=lambda c: -c["db_below_floor"]),
+        "detail": (
+            f"Active channels sit a median {median_deficit:.0f}dB below their VENUE.md "
+            f"target floor. The meter window almost certainly landed in a lull or the "
+            f"band was not playing — gain-staging numbers from this capture are NOT "
+            f"trustworthy. Re-capture with the band playing."
+            if suspect else
+            f"Levels track the VENUE.md targets (median {median_deficit:+.0f}dB vs floor)."
+        ),
+    }
+
+
 def analyze_gain_staging(channel_peaks: Dict, channel_names: Dict) -> Dict:
     """Analyze gain staging and identify issues."""
     # Filter to active channels only
@@ -708,8 +825,10 @@ Example:
     parser.add_argument(
         "--duration", "-d",
         type=float,
-        default=5,
-        help="Meter capture duration in seconds (default: 5)"
+        default=20,
+        help="Meter capture duration in seconds (default: 20). Peaks are a "
+             "peak-hold over this window only — too short and a lull or a soft "
+             "passage reads as a gain problem."
     )
     parser.add_argument(
         "--output", "-o",
@@ -880,9 +999,23 @@ Example:
             for ch_key, ch_data in result["channels"].items()
         }
 
+        # Judge the meter window BEFORE trusting anything derived from it.
+        meter_window = check_meter_window(channel_peaks, channel_names)
+        result["analysis"]["meter_window"] = meter_window
+
         # Analyze gain staging
         print("Analyzing gain staging...", file=sys.stderr)
         result["analysis"]["gain_staging"] = analyze_gain_staging(channel_peaks, channel_names)
+        if meter_window["verdict"] != "ok":
+            result["analysis"]["gain_staging"]["untrustworthy"] = meter_window["detail"]
+
+        if meter_window["verdict"] == "suspect":
+            print("", file=sys.stderr)
+            print("*** METER WINDOW SUSPECT — DO NOT TRUST GAIN STAGING ***", file=sys.stderr)
+            print(f"    {meter_window['detail']}", file=sys.stderr)
+            print("", file=sys.stderr)
+        elif meter_window["verdict"] == "unknown":
+            print(f"Meter window: {meter_window['detail']}", file=sys.stderr)
 
         # Store bus meter peaks (for livestream agent)
         result["analysis"]["bus_peaks"] = {
